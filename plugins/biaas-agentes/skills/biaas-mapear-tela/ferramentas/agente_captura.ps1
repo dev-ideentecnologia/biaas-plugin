@@ -9,7 +9,8 @@
 #   {"id":3,"acao":"janelas"}  -> lista janelas de topo no status.json
 # Grava eventos.log com cada troca de janela ativa (para medir tempos).
 # Nunca lê valores de campos (nada do que é digitado é gravado).
-# Só registra o sistema que está sendo mapeado (-Processo, padrão contabil,dominio):
+# Só registra o sistema que está sendo mapeado (-Processo = nome exato do programa,
+# sem .exe; padrão contabil,dominio):
 # o print é recortado nas janelas dele, só sai com uma janela dele em primeiro plano,
 # e qualquer outra janela aberta no computador vira "<outra janela>" nos registros.
 
@@ -62,7 +63,7 @@ public static class Cap {
     public static bool EhAlvo(IntPtr h) {
         if (h == IntPtr.Zero) return false;
         string pn = Proc(Pid(h)).ToLower();
-        foreach (var a in Alvos) if (a.Length > 0 && pn.Contains(a)) return true;
+        foreach (var a in Alvos) if (a.Length > 0 && pn == a) return true;  // nome exato do programa
         return false;
     }
     public static string Info(IntPtr h) {
@@ -91,18 +92,29 @@ public static class Cap {
         if (!EhAlvo(GetForegroundWindow()))
             throw new Exception("A janela em primeiro plano não é do sistema mapeado. Traga o sistema para a frente e peça a captura de novo.");
         int vx = GetSystemMetrics(76), vy = GetSystemMetrics(77), vw = GetSystemMetrics(78), vh = GetSystemMetrics(79);
+        var rets = new List<Rectangle>();
         int l = int.MaxValue, tp = int.MaxValue, rr = int.MinValue, bb = int.MinValue;
         foreach (var h in Tops()) {
             if (!EhAlvo(h)) continue;
             RECT r; GetWindowRect(h, out r);
-            if (r.R <= r.L || r.B <= r.T || r.L <= -30000) continue;  // minimizada
-            l = Math.Min(l, r.L); tp = Math.Min(tp, r.T); rr = Math.Max(rr, r.R); bb = Math.Max(bb, r.B);
+            if (r.L <= -30000) continue;  // minimizada
+            int a = Math.Max(r.L, vx), b = Math.Max(r.T, vy), c = Math.Min(r.R, vx + vw), d = Math.Min(r.B, vy + vh);
+            if (c <= a || d <= b) continue;
+            rets.Add(new Rectangle(a, b, c - a, d - b));
+            l = Math.Min(l, a); tp = Math.Min(tp, b); rr = Math.Max(rr, c); bb = Math.Max(bb, d);
         }
-        l = Math.Max(l, vx); tp = Math.Max(tp, vy); rr = Math.Min(rr, vx + vw); bb = Math.Min(bb, vy + vh);
-        if (rr <= l || bb <= tp) throw new Exception("Nenhuma janela do sistema mapeado está visível.");
-        int x = l, y = tp, w = rr - l, hh = bb - tp;
-        var bmp = new Bitmap(w, hh, PixelFormat.Format24bppRgb);
-        using (var g = Graphics.FromImage(bmp)) g.CopyFromScreen(x, y, 0, 0, new Size(w, hh));
+        if (rets.Count == 0) throw new Exception("Nenhuma janela do sistema mapeado est\u00e1 vis\u00edvel.");
+        // Fundo preto; s\u00f3 o ret\u00e2ngulo de cada janela do sistema \u00e9 copiado (o espa\u00e7o
+        // entre duas janelas dele fica preto).
+        var bmp = new Bitmap(rr - l, bb - tp, PixelFormat.Format24bppRgb);
+        using (var g = Graphics.FromImage(bmp)) {
+            g.Clear(Color.Black);
+            foreach (var q in rets) g.CopyFromScreen(q.X, q.Y, q.X - l, q.Y - tp, q.Size);
+        }
+        if (!EhAlvo(GetForegroundWindow())) {
+            bmp.Dispose();
+            throw new Exception("Outra janela veio para a frente durante a captura. Pe\u00e7a a captura de novo.");
+        }
         return bmp;
     }
     public static void Shot(string path) { using (var b = Grab()) b.Save(path, ImageFormat.Png); }
