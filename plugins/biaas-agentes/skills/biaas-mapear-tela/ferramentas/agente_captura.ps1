@@ -9,8 +9,11 @@
 #   {"id":3,"acao":"janelas"}  -> lista janelas de topo no status.json
 # Grava eventos.log com cada troca de janela ativa (para medir tempos).
 # Nunca lê valores de campos (nada do que é digitado é gravado).
+# Só registra o sistema que está sendo mapeado (-Processo, padrão contabil,dominio):
+# o print é recortado nas janelas dele, só sai com uma janela dele em primeiro plano,
+# e qualquer outra janela aberta no computador vira "<outra janela>" nos registros.
 
-param([string]$Pasta)
+param([string]$Pasta, [string]$Processo = 'contabil,dominio')
 $ErrorActionPreference = 'Continue'
 $base   = if ($Pasta) { $Pasta } else { $PSScriptRoot }
 New-Item -ItemType Directory -Force $base | Out-Null
@@ -55,7 +58,15 @@ public static class Cap {
     public static uint Pid(IntPtr h) { uint p; GetWindowThreadProcessId(h, out p); return p; }
     public static string Proc(uint pid) { try { return Process.GetProcessById((int)pid).ProcessName; } catch { return "?"; } }
     public static string Rect(IntPtr h) { RECT r; GetWindowRect(h, out r); return string.Format("({0},{1},{2},{3})", r.L, r.T, r.R, r.B); }
+    public static string[] Alvos = new string[] { "contabil", "dominio" };
+    public static bool EhAlvo(IntPtr h) {
+        if (h == IntPtr.Zero) return false;
+        string pn = Proc(Pid(h)).ToLower();
+        foreach (var a in Alvos) if (a.Length > 0 && pn.Contains(a)) return true;
+        return false;
+    }
     public static string Info(IntPtr h) {
+        if (!EhAlvo(h)) return "<outra janela>";
         uint pid = Pid(h);
         return string.Format("titulo='{0}' | classe='{1}' | proc={2} | pid={3} | hwnd=0x{4:X} | rect={5}",
             Title(h), Cls(h), Proc(pid), pid, h.ToInt64(), Rect(h));
@@ -74,8 +85,22 @@ public static class Cap {
         return sb.ToString();
     }
 
+    // Só a área das janelas do sistema mapeado, e só com uma delas em primeiro plano:
+    // assim nenhuma outra janela do computador (e-mail, navegador) entra no print.
     static Bitmap Grab() {
-        int x = GetSystemMetrics(76), y = GetSystemMetrics(77), w = GetSystemMetrics(78), hh = GetSystemMetrics(79);
+        if (!EhAlvo(GetForegroundWindow()))
+            throw new Exception("A janela em primeiro plano não é do sistema mapeado. Traga o sistema para a frente e peça a captura de novo.");
+        int vx = GetSystemMetrics(76), vy = GetSystemMetrics(77), vw = GetSystemMetrics(78), vh = GetSystemMetrics(79);
+        int l = int.MaxValue, tp = int.MaxValue, rr = int.MinValue, bb = int.MinValue;
+        foreach (var h in Tops()) {
+            if (!EhAlvo(h)) continue;
+            RECT r; GetWindowRect(h, out r);
+            if (r.R <= r.L || r.B <= r.T || r.L <= -30000) continue;  // minimizada
+            l = Math.Min(l, r.L); tp = Math.Min(tp, r.T); rr = Math.Max(rr, r.R); bb = Math.Max(bb, r.B);
+        }
+        l = Math.Max(l, vx); tp = Math.Max(tp, vy); rr = Math.Min(rr, vx + vw); bb = Math.Min(bb, vy + vh);
+        if (rr <= l || bb <= tp) throw new Exception("Nenhuma janela do sistema mapeado está visível.");
+        int x = l, y = tp, w = rr - l, hh = bb - tp;
         var bmp = new Bitmap(w, hh, PixelFormat.Format24bppRgb);
         using (var g = Graphics.FromImage(bmp)) g.CopyFromScreen(x, y, 0, 0, new Size(w, hh));
         return bmp;
@@ -173,13 +198,10 @@ public static class Cap {
         sb.AppendLine("# \u00c1rvore de controles - " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff"));
         sb.AppendLine(); sb.AppendLine("## Janela ativa"); sb.AppendLine(Info(fg));
         sb.AppendLine(); sb.AppendLine("## Janelas de topo vis\u00edveis"); sb.Append(TopsText());
-        var alvos = new List<IntPtr> { fg };
-        foreach (var t in Tops()) if (Pid(t) == pid && !alvos.Contains(t)) alvos.Add(t);
-        // sempre inclui as janelas do Domnio (contabil.exe), mesmo que no estejam em primeiro plano
-        foreach (var t in Tops()) {
-            string pn = Proc(Pid(t)).ToLower();
-            if ((pn.Contains("contabil") || pn.Contains("dominio")) && !alvos.Contains(t)) alvos.Add(t);
-        }
+        // só janelas do sistema mapeado entram na árvore
+        var alvos = new List<IntPtr>();
+        if (EhAlvo(fg)) alvos.Add(fg);
+        foreach (var t in Tops()) if (EhAlvo(t) && !alvos.Contains(t)) alvos.Add(t);
         foreach (var h in alvos) {
             sb.AppendLine(); sb.AppendLine(new string('=', 100));
             sb.AppendLine("## JANELA " + Info(h)); sb.AppendLine();
@@ -197,6 +219,7 @@ $refs = 'UIAutomationClient','UIAutomationTypes','WindowsBase','System.Drawing' 
     ForEach-Object { [Reflection.Assembly]::LoadWithPartialName($_).Location }
 Add-Type -TypeDefinition $cs -ReferencedAssemblies $refs
 [Cap]::SetProcessDPIAware() | Out-Null
+[Cap]::Alvos = @($Processo.ToLower() -split ',' | ForEach-Object { $_.Trim() -replace '\.exe$', '' } | Where-Object { $_ })
 
 function Agora { (Get-Date).ToString('yyyy-MM-dd HH:mm:ss.fff') }
 function Gravar-Status($obj) {
@@ -213,6 +236,7 @@ function Capturar($nome) {
 }
 
 Write-Host "Agente de captura iniciado em $base"
+Write-Host "Sistema mapeado: $([Cap]::Alvos -join ', '). Outras janelas não são registradas."
 Write-Host "Deixe esta janela aberta. Feche-a para encerrar."
 $lastId = $null
 if (Test-Path $cmdP) { try { $lastId = (Get-Content $cmdP -Raw -Encoding UTF8 | ConvertFrom-Json).id } catch {} }

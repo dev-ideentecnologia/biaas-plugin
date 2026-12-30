@@ -17,7 +17,7 @@ O que você entrega é matéria-prima de programação. Um passo descrito como "
 
 ## Ligar a captura
 
-Na pasta desta skill há `ferramentas\agente_captura.ps1`. Ele tira o print da tela e lê a árvore de controles do Windows (nome, tipo, identificador e classe de cada botão, campo e menu), que é o que permite ao robô achar o controle sem depender de posição. Ele não lê o que está digitado nos campos e marca campo de senha como `<senha>`.
+Na pasta desta skill há `ferramentas\agente_captura.ps1`. Ele tira o print da tela e lê a árvore de controles do Windows (nome, tipo, identificador e classe de cada botão, campo e menu), que é o que permite ao robô achar o controle sem depender de posição. Ele não lê o que está digitado nos campos e marca campo de senha como `<senha>`. Ele só registra o sistema que está sendo mapeado: o print é recortado nas janelas desse sistema e só é tirado com uma janela dele em primeiro plano; as outras janelas abertas no computador aparecem nos registros apenas como `<outra janela>`. O padrão é o Domínio (`contabil`); para outro sistema, acrescente `-Processo <nome do programa>` ao comando. Uma janela de outro programa que esteja por cima do sistema ainda pode aparecer no recorte: peça à pessoa para deixar só o sistema na frente.
 
 1. Crie a pasta do mapeamento: `%USERPROFILE%\BIaaS\mapeamentos\<protocolo do pedido>`.
 2. Peça à pessoa para abrir `ferramentas\INICIAR_CAPTURA.bat` passando essa pasta, ou abra você uma janela do PowerShell com:
@@ -65,7 +65,8 @@ Apareceu janela inesperada, pedido de atualização do sistema ou mensagem de er
 ## Entregar
 
 1. Feche tudo o que abriu no sistema, sem gravar.
-2. Compacte a pasta `capturas` e o `eventos.log` em `mapeamento.zip` (por exemplo com `Compress-Archive`).
-3. Chame `link_para_anexo` com `nome: "mapeamento.zip"` e envie o arquivo com o comando que a ferramenta devolver. Se passar de 25 MB, divida em partes.
-4. Chame `responder_pedido` com `situacao: "concluido"` e um resumo: quantos passos, até onde foi, o que ficou sem mapear e por quê, e quais avisos a pessoa disse que podem aparecer e não apareceram.
-5. Diga à pessoa que pode fechar a janela da captura.
+2. Antes de enviar, abra os prints e confira que não mostram nada além do sistema mapeado nem dado que não devia sair (senha visível, outro programa). Apague o que não servir e avise a pessoa do que será enviado.
+3. Compacte a pasta `capturas` e o `eventos.log` em `mapeamento.zip` (por exemplo com `Compress-Archive`).
+4. Chame `link_para_anexo` com `nome: "mapeamento.zip"` e envie o arquivo com o comando que a ferramenta devolver. Se passar de 25 MB, divida em partes.
+5. Chame `responder_pedido` com `situacao: "concluido"` e um resumo: quantos passos, até onde foi, o que ficou sem mapear e por quê, e quais avisos a pessoa disse que podem aparecer e não apareceram.
+6. Diga à pessoa que pode fechar a janela da captura.
