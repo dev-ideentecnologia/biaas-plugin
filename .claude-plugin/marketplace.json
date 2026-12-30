@@ -1,0 +1,12 @@
+{
+  "name": "biaas",
+  "owner": { "name": "BIaaS" },
+  "metadata": { "description": "Plugins do BIaaS para escritórios contábeis." },
+  "plugins": [
+    {
+      "name": "biaas-agentes",
+      "source": "./plugins/biaas-agentes",
+      "description": "Liga o Claude Desktop do escritório à fila de pedidos do BIaaS."
+    }
+  ]
+}

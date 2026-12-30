@@ -1,0 +1,21 @@
+{
+  "name": "biaas-agentes",
+  "version": "1.0.0",
+  "description": "Liga o Claude Desktop do escritório à fila de pedidos do BIaaS: buscar o próximo pedido, atender, responder e mapear telas.",
+  "author": { "name": "BIaaS" },
+  "userConfig": {
+    "token": {
+      "type": "string",
+      "title": "Token da instalação",
+      "description": "Criado no painel do BIaaS, em Agentes > Instalações > Nova instalação. Começa com bia_.",
+      "sensitive": true,
+      "required": true
+    },
+    "endereco": {
+      "type": "string",
+      "title": "Endereço do servidor",
+      "description": "Mostrado no painel junto com o token. Só mude se o suporte pedir.",
+      "default": "https://wflzxkrbhokqftpevfqg.supabase.co/functions/v1/agentes-mcp"
+    }
+  }
+}
