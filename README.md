@@ -35,7 +35,3 @@ As instruções de cada tipo de pedido não ficam no plugin. Elas são mantidas 
 - Tarefa agendada não opera tela. Pedido que precisa de tela é atendido numa conversa aberta, com uma pessoa acompanhando.
 - O tempo de resposta é o intervalo da tarefa agendada. Cada conferência com a fila vazia consome o plano do Claude do escritório.
 - O endereço padrão do servidor aponta direto para o projeto na nuvem. Trocar por um endereço próprio do BIaaS antes de distribuir em escala.
-
-## Ainda não verificado
-
-O plugin não foi instalado num Claude Desktop real nem validado com `claude plugin validate`: a máquina de desenvolvimento não tem a CLI. O servidor foi testado por HTTP (token, fila, reserva, resposta, autorização e envio de anexo).
